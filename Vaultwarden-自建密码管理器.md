@@ -22,6 +22,7 @@ services:
       - I_REALLY_WANT_VOLATILE_STORAGE=false
       - LOG_LEVEL=warn
       - EXTENDED_LOGGING=false
+      - ADMIN_TOKEN='$argon2id$v=19$m=65540,t=3,p=4.....'
       - TZ=Asia/Shanghai
     volumes:
       - ./vw-data:/data
@@ -40,6 +41,23 @@ services:
 | `SIGNUPS_ALLOWED` | 先开着注册管理员账号，注册完改为 `false` |
 | `SHOW_PASSWORD_HINTS` | 关闭密码提示，减少安全风险 |
 | `INVITATIONS_ALLOWED` | 自用不需要邀请功能 |
+| `ADMIN_TOKEN` | 管理员面板密码，用下方命令生成 Argon2id hash |
+
+### 生成 Admin Token
+
+先通过容器内的工具生成一个加密的管理员密码：
+
+```bash
+docker run --rm -it vaultwarden/server:1.36.0 /vaultwarden hash
+```
+
+按提示输入密码，会输出类似 `$argon2id$v=19$m=65540,t=3,p=4$...` 的 hash 值。**注意**：docker-compose 里 `$` 会被当成变量引用，需要把每个 `$` 写成 `$$` 来转义：
+
+```yaml
+- ADMIN_TOKEN='$$argon2id$$v=19$$m=65540,t=3,p=4$$.....'
+```
+
+> **⚠️ 踩坑提醒**：如果直接复制 hash 到 docker-compose.yml 没用 `$$`，Vaultwarden 会因读取不到正确的 `ADMIN_TOKEN` 而导致 `/admin` 页面无法访问。启动后访问 `https://your-domain/admin` 即可进入管理面板。
 | `ROCKET_WORKERS=10` | 小机器够用，默认值通常偏高 |
 | `memory: 256M` | 内存硬限制，Vaultwarden 本身很省 |
 | `18080:80` | 映射到非特权端口，避免端口冲突 |
@@ -121,6 +139,7 @@ Vaultwarden (Docker, 256M 内存限制)
 ## 总结
 
 - ✅ Vaultwarden 1.36.0，Docker 部署，内存限制 256M
+- ✅ Admin 面板已启用，密码用 Argon2id hash 配置
 - ✅ Nginx 443 反代，含必要的转发 header
 - ✅ 自签名 SSL 证书，10 年有效期
 - ✅ HTTP → HTTPS 强制跳转
